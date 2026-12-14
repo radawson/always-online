@@ -20,19 +20,29 @@ mkdir -p "$TEST_DIR/plugins"
 cp "$PLUGIN_JAR" "$TEST_DIR/plugins/always-online.jar"
 cd "$TEST_DIR"
 
-# Use Paper API v2 (api.papermc.io) - matches plugin target 1.21.x
+# Fill downloads API v3. api.papermc.io/v2 returns 410. Matches plugin target 1.21.x.
 LATEST_VERSION="1.21.10"
-BUILDS_JSON=$(curl -sf "https://api.papermc.io/v2/projects/paper/versions/${LATEST_VERSION}/builds")
-if command -v jq &>/dev/null; then
-  BUILD_NUM=$(echo "$BUILDS_JSON" | jq -r '.builds[-1].build')
-  BUILD_NAME=$(echo "$BUILDS_JSON" | jq -r '.builds[-1].downloads.application.name')
-else
-  BUILD_NUM=$(echo "$BUILDS_JSON" | grep -o '"build":[0-9]*' | tail -1 | cut -d: -f2)
-  BUILD_NAME="paper-${LATEST_VERSION}-${BUILD_NUM}.jar"
+BUILDS_JSON=$(curl -sf -A "$USER_AGENT" "https://fill.papermc.io/v3/projects/paper/versions/${LATEST_VERSION}/builds")
+if [ -z "$BUILDS_JSON" ]; then
+  echo "Failed to query Paper builds for ${LATEST_VERSION}"
+  exit 1
 fi
-DOWNLOAD_URL="https://api.papermc.io/v2/projects/paper/versions/${LATEST_VERSION}/builds/${BUILD_NUM}/downloads/${BUILD_NAME}"
+if command -v jq &>/dev/null; then
+  BUILD_NUM=$(echo "$BUILDS_JSON" | jq -r '.[0].id')
+  BUILD_NAME=$(echo "$BUILDS_JSON" | jq -r '.[0].downloads["server:default"].name')
+  DOWNLOAD_URL=$(echo "$BUILDS_JSON" | jq -r '.[0].downloads["server:default"].url')
+else
+  BUILD_NUM=$(echo "$BUILDS_JSON" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
+  BUILD_NAME="paper-${LATEST_VERSION}-${BUILD_NUM}.jar"
+  DOWNLOAD_URL=$(echo "$BUILDS_JSON" | grep -oE 'https://fill-data\.papermc\.io[^"]+' | head -1)
+fi
 
-curl -sfL -o server.jar "$DOWNLOAD_URL" || {
+if [ -z "$DOWNLOAD_URL" ] || [ "$DOWNLOAD_URL" = "null" ]; then
+  echo "Failed to resolve Paper ${LATEST_VERSION} download"
+  exit 1
+fi
+
+curl -sfL -A "$USER_AGENT" -o server.jar "$DOWNLOAD_URL" || {
   echo "Failed to download Paper ${LATEST_VERSION} build ${BUILD_NUM}"
   exit 1
 }

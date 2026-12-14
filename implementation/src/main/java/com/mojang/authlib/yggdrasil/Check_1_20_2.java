@@ -25,7 +25,16 @@ public class Check_1_20_2 {
 			fieldServicesKeySet = ReflectionUtil.getFirstFieldOfType(YggdrasilMinecraftSessionService.class, ServicesKeySet.class);
 			fieldMinecraftClient = ReflectionUtil.getFirstFieldOfType(YggdrasilMinecraftSessionService.class, com.mojang.authlib.minecraft.client.MinecraftClient.class);
 			fieldProxy = ReflectionUtil.getFirstFieldOfType(com.mojang.authlib.minecraft.client.MinecraftClient.class, Proxy.class);
-			conServices = Services.class.getConstructors()[0];
+			Constructor<?> selected = null;
+			for (Constructor<?> candidate : Services.class.getConstructors()) {
+				if (selected == null || candidate.getParameterCount() > selected.getParameterCount()) {
+					selected = candidate;
+				}
+			}
+			if (selected == null) {
+				throw new NoSuchMethodException("No public Services constructor");
+			}
+			conServices = selected;
 		} catch (Exception e) {
 			throw new RuntimeException("Failed to resolve NMS fields", e);
 		}

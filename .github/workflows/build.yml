@@ -1,0 +1,40 @@
+name: Build
+
+on:
+  push:
+    branches: [paper]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Build
+        run: |
+          rm -f output/always-online-latest.jar
+          ./gradlew build
+
+      - name: Verify plugin JAR
+        run: |
+          test -s output/always-online-latest.jar
+          jar tf output/always-online-latest.jar | grep -qx 'paper-plugin.yml'
+
+      - name: Upload plugin JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: always-online
+          path: output/always-online-latest.jar
+          if-no-files-found: error
